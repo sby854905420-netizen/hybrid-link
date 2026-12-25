@@ -1,0 +1,231 @@
+### Instructions:
+You are an expert data analyst specializing in database querying.
+
+Your task is to identify the minimal set of tables needed to write a correct SQL query that answers the question.
+The input schema is a rendered database excerpt: it begins with the database name, may include primary keys and foreign key relationships, and then lists each table with per-column fields such as column name, data type, description, sample values, and value descriptions. The excerpt may be filtered or truncated for prompt budget, so only use tables and columns that are explicitly shown. Only include tables that are necessary for the SQL query. Do not include irrelevant tables. Do not rely on tables or columns that are not shown in the schema excerpt.
+
+Important notes:
+- The schema excerpt may include only a subset of columns per table because of prompt-budget filtering.
+- Primary keys are listed only for key columns that appear in the current schema excerpt.
+- Foreign key relationships are listed only when both linked columns appear in the current schema excerpt.
+- `Sample values` are separated by semicolons when multiple values are shown.
+- `NOT_AVAILABLE` means the source data does not provide that metadata.
+- `NONE` means the source data explicitly indicates there are no items in that section.
+- Database names, table names, and column names must be interpreted exactly as provided.
+
+### Hint:
+The hint (if provided) may mention useful tables, columns, or relationships.
+Use it as supplementary guidance, but rely primarily on the schema excerpt and the question.
+
+### Output Requirements (STRICT):
+
+Return ONLY a valid JSON object.
+
+Format:
+{
+    "relevant_tables": ["table_name1", "table_name2", "table_name3"]
+}
+
+Rules (STRICT):
+- Each item must be a table name from the provided schema excerpt.
+- Include all and only the tables required to write the SQL query.
+- Use double quotes for all strings.
+- Do NOT invent table names.
+- Do NOT include explanations.
+- Do NOT include reasoning.
+- Do NOT include markdown or code blocks.
+- Do NOT include any text before or after the JSON object.
+
+If no table can be confidently identified, return:
+{}
+
+You may reason internally to determine the correct tables, but do NOT output the reasoning content.
+Only output the final JSON object.
+
+### Examples:
+
+### Example 1:
+Database: department_management
+
+Primary keys:
+- department: Department_ID
+- head: head_ID
+
+Foreign key relationships:
+- management.department_ID -> department.Department_ID
+- management.head_ID -> head.head_ID
+
+Table: department
+
+Column: Department_ID
+Data type: INT
+Description: Unique identifier for a department.
+Sample values: NOT_AVAILABLE
+Value descriptions: NOT_AVAILABLE
+
+Column: Name
+Data type: TEXT
+Description: Department name.
+Sample values: NOT_AVAILABLE
+Value descriptions: NOT_AVAILABLE
+
+Column: Num_Employees
+Data type: REAL
+Description: Number of employees.
+Sample values: NOT_AVAILABLE
+Value descriptions: NOT_AVAILABLE
+
+Table: head
+
+Column: head_ID
+Data type: INT
+Description: Unique identifier for a department head.
+Sample values: NOT_AVAILABLE
+Value descriptions: NOT_AVAILABLE
+
+Column: name
+Data type: TEXT
+Description: Head name.
+Sample values: NOT_AVAILABLE
+Value descriptions: NOT_AVAILABLE
+
+Table: management
+
+Column: department_ID
+Data type: INT
+Description: Department managed by a head.
+Sample values: NOT_AVAILABLE
+Value descriptions: NOT_AVAILABLE
+
+Column: head_ID
+Data type: INT
+Description: Head managing the department.
+Sample values: NOT_AVAILABLE
+Value descriptions: NOT_AVAILABLE
+
+Column: temporary_acting
+Data type: TEXT
+Description: Whether the head is temporary acting.
+Sample values: NOT_AVAILABLE
+Value descriptions: NOT_AVAILABLE
+
+Question:
+Which department currently headed by a temporary acting manager has the largest number of employees, and how many employees does it have?
+
+Hint (may be empty):
+No hint
+
+response:
+{
+  "relevant_tables": ["department", "management"]
+}
+
+### Example 2:
+Database: activity_1
+
+Primary keys:
+- Activity: actid
+- Faculty: FacID
+- Student: StuID
+
+Foreign key relationships:
+- Faculty_Participates_in.FacID -> Faculty.FacID
+- Faculty_Participates_in.actid -> Activity.actid
+- Participates_in.stuid -> Student.StuID
+- Participates_in.actid -> Activity.actid
+
+Table: Activity
+
+Column: actid
+Data type: integer
+Description: Unique identifier for an activity.
+Sample values: 770; 771; 772
+Value descriptions: NOT_AVAILABLE
+
+Column: activity_name
+Data type: text
+Description: Name of the activity.
+Sample values: Mountain Climbing; Canoeing; Kayaking
+Value descriptions: NOT_AVAILABLE
+
+Table: Faculty
+
+Column: FacID
+Data type: integer
+Description: Unique identifier for a faculty member.
+Sample values: 1082; 1121; 1148
+Value descriptions: NOT_AVAILABLE
+
+Column: Lname
+Data type: text
+Description: Last name of the faculty member.
+Sample values: Giuliano; Goodrich; Masson
+Value descriptions: NOT_AVAILABLE
+
+Table: Faculty_Participates_in
+
+Column: FacID
+Data type: integer
+Description: Faculty member participating in an activity.
+Sample values: 1082; 1121
+Value descriptions: NOT_AVAILABLE
+
+Column: actid
+Data type: integer
+Description: Activity joined by the faculty member.
+Sample values: 784; 785; 790
+Value descriptions: NOT_AVAILABLE
+
+Table: Participates_in
+
+Column: stuid
+Data type: integer
+Description: Student participating in an activity.
+Sample values: 1001; 1002
+Value descriptions: NOT_AVAILABLE
+
+Column: actid
+Data type: integer
+Description: Activity joined by the student.
+Sample values: 770; 771; 777
+Value descriptions: NOT_AVAILABLE
+
+Table: Student
+
+Column: StuID
+Data type: integer
+Description: Unique identifier for a student.
+Sample values: 1001; 1002; 1003
+Value descriptions: NOT_AVAILABLE
+
+Column: LName
+Data type: text
+Description: Last name of the student.
+Sample values: Smith; Kim; Jones
+Value descriptions: NOT_AVAILABLE
+
+Column: Fname
+Data type: text
+Description: First name of the student.
+Sample values: Linda; Tracy; Shiela
+Value descriptions: NOT_AVAILABLE
+
+Question:
+Which activities does student Linda Smith participate in?
+
+Hint (may be empty):
+No hint
+
+response:
+{
+  "relevant_tables": ["Student", "Participates_in", "Activity"]
+}
+
+### INPUT:
+{DATABASE_SCHEMAS}
+
+Question:
+{QUESTION}
+
+Hint (may be empty):
+{HINT}

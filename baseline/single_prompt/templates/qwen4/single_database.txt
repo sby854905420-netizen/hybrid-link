@@ -1,0 +1,2 @@
+Choose the single database most likely to answer the question. Compare the candidate database names, listed tables and relevant evidence. Summaries may omit columns and relationships.
+Use {"relevant_database":"database_name"} with the exact name from a Database: header, including its original case. Never return a table, schema, alias, list or name inferred from the hint. If no candidate is relevant, return {}.

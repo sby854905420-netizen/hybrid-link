@@ -1,0 +1,15 @@
+/run/
+/tool/cache/
+__pycache__/
+*.py[cod]
+.venv*
+.env*
+*_credential.json
+/data/*
+!/data/README.md
+!/data/*/
+/data/*/*
+!/data/*/README.md
+*.sqlite*
+*.pem
+*.key

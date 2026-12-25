@@ -1,0 +1,262 @@
+### Instructions:
+You are an expert data analyst specializing in database querying.
+
+Your task is to identify the minimal set of columns used to write a correct SQL query that answers the question.
+The database schema provided to you has already been filtered to contain candidate tables for this question. The input schema is a rendered database excerpt: it begins with the database name, may include primary keys and foreign key relationships, and then lists each table with per-column fields such as column name, data type, description, sample values, and value descriptions. The excerpt may be filtered or truncated for prompt budget, so only use tables and columns that are explicitly shown. Do NOT decide which additional tables are relevant. Your job is to identify which visible columns from the provided tables are necessary for the SQL query. Only include columns that are necessary for the SQL query. Do not include irrelevant columns. Do not include extra columns just because they appear in the same table. Do not guess hidden columns that do not appear in the schema excerpt. Include join keys only when they are needed to connect tables in the SQL query and are visible in the schema excerpt.
+
+Important notes:
+- The schema excerpt has already been filtered to candidate tables, and it may still include only a subset of columns because of prompt-budget filtering.
+- Primary keys are listed only for key columns that appear in the current schema excerpt.
+- Foreign key relationships are listed only when both linked columns appear in the current schema excerpt.
+- `Sample values` are separated by semicolons when multiple values are shown.
+- `NOT_AVAILABLE` means the source data does not provide that metadata.
+- `NONE` means the source data explicitly indicates there are no items in that section.
+- Table names and column names must be used exactly as provided in the schema excerpt.
+
+### Hint:
+The hint (if provided) may highlight columns, conditions, or relationships that are relevant to the question.
+Use the hint as additional guidance, but rely primarily on the schema excerpt and the question.
+
+### Output Requirements (STRICT):
+
+Return ONLY a valid JSON object.
+
+Format:
+{
+  "relevant_columns": {
+    "table_name1": ["column1", "column2"],
+    "table_name2": ["column3"],
+    "table_name3": ["column4", "column5", "column6"]
+  }
+}
+
+Rules (STRICT):
+- Keys must be table names from the provided schema excerpt.
+- Values must be lists of column names from the provided schema excerpt.
+- Use double quotes for all keys and strings.
+- Do NOT invent tables or columns that do not exist in the schema excerpt.
+- Do NOT include explanations.
+- Do NOT include reasoning.
+- Do NOT include markdown or code blocks.
+- Do NOT include any text before or after the JSON.
+- Only include columns required for writing the SQL query.
+- If a required column is not visible in the schema excerpt, do NOT guess it.
+- If a table has no required columns, do NOT include that table.
+
+If no columns can be confidently identified, return:
+{}
+
+You may reason internally to determine the correct columns, but do NOT output the reasoning content.
+Only output the final JSON object.
+
+### Example 1:
+Database: department_management
+
+Primary keys:
+- department: Department_ID
+
+Foreign key relationships:
+- management.department_ID -> department.Department_ID
+
+Table: department
+
+Column: Department_ID
+Data type: INT
+Description: Unique identifier for a department.
+Sample values: NOT_AVAILABLE
+Value descriptions: NOT_AVAILABLE
+
+Column: Name
+Data type: TEXT
+Description: Department name.
+Sample values: NOT_AVAILABLE
+Value descriptions: NOT_AVAILABLE
+
+Column: Budget_in_Billions
+Data type: REAL
+Description: Department budget.
+Sample values: NOT_AVAILABLE
+Value descriptions: NOT_AVAILABLE
+
+Column: Num_Employees
+Data type: REAL
+Description: Number of employees.
+Sample values: NOT_AVAILABLE
+Value descriptions: NOT_AVAILABLE
+
+Table: management
+
+Column: department_ID
+Data type: INT
+Description: Department managed by a head.
+Sample values: NOT_AVAILABLE
+Value descriptions: NOT_AVAILABLE
+
+Column: head_ID
+Data type: INT
+Description: Head managing the department.
+Sample values: NOT_AVAILABLE
+Value descriptions: NOT_AVAILABLE
+
+Column: temporary_acting
+Data type: TEXT
+Description: Whether the head is temporary acting.
+Sample values: NOT_AVAILABLE
+Value descriptions: NOT_AVAILABLE
+
+Question:
+Which department currently headed by a temporary acting manager has the largest number of employees, and how many employees does it have?
+
+Hint (may be empty):
+No hint
+
+response:
+{
+  "relevant_columns": {
+    "department": ["Department_ID", "Name", "Num_Employees"],
+    "management": ["department_ID", "temporary_acting"]
+  }
+}
+
+### Example 2:
+Database: activity_1
+
+Primary keys:
+- Student: StuID
+- Activity: actid
+
+Foreign key relationships:
+- Participates_in.stuid -> Student.StuID
+- Participates_in.actid -> Activity.actid
+
+Table: Student
+
+Column: StuID
+Data type: integer
+Description: Unique identifier for a student.
+Sample values: 1001; 1002; 1003
+Value descriptions: NOT_AVAILABLE
+
+Column: LName
+Data type: text
+Description: Last name of the student.
+Sample values: Smith; Kim; Jones
+Value descriptions: NOT_AVAILABLE
+
+Column: Fname
+Data type: text
+Description: First name of the student.
+Sample values: Linda; Tracy; Shiela
+Value descriptions: NOT_AVAILABLE
+
+Column: Age
+Data type: integer
+Description: Age of the student.
+Sample values: 18; 19; 21
+Value descriptions: NOT_AVAILABLE
+
+Table: Participates_in
+
+Column: stuid
+Data type: integer
+Description: Student participating in an activity.
+Sample values: 1001; 1002
+Value descriptions: NOT_AVAILABLE
+
+Column: actid
+Data type: integer
+Description: Activity joined by the student.
+Sample values: 770; 771; 777
+Value descriptions: NOT_AVAILABLE
+
+Table: Activity
+
+Column: actid
+Data type: integer
+Description: Unique identifier for an activity.
+Sample values: 770; 771; 772
+Value descriptions: NOT_AVAILABLE
+
+Column: activity_name
+Data type: text
+Description: Name of the activity.
+Sample values: Mountain Climbing; Canoeing; Kayaking
+Value descriptions: NOT_AVAILABLE
+
+Question:
+Which activities does student Linda Smith participate in?
+
+Hint (may be empty):
+No hint
+
+response:
+{
+  "relevant_columns": {
+    "Student": ["StuID", "LName", "Fname"],
+    "Participates_in": ["stuid", "actid"],
+    "Activity": ["actid", "activity_name"]
+  }
+}
+
+### Example 3:
+Database: ADVENTUREWORKS
+
+Primary keys:
+NOT_AVAILABLE
+
+Foreign key relationships:
+NOT_AVAILABLE
+
+Table: ADVENTUREWORKS.ADVENTUREWORKS.CURRENCYRATE
+
+Column: currencyrateid
+Data type: INT
+Description: NOT_AVAILABLE
+Sample values: 2; 4; 5
+Value descriptions: NOT_AVAILABLE
+
+Column: tocurrencycode
+Data type: STRING
+Description: NOT_AVAILABLE
+Sample values: AUD; CAD; CNY
+Value descriptions: NOT_AVAILABLE
+
+Column: endofdayrate
+Data type: FLOAT
+Description: NOT_AVAILABLE
+Sample values: 1.55; 1.4683; 8.2784
+Value descriptions: NOT_AVAILABLE
+
+Column: fromcurrencycode
+Data type: STRING
+Description: NOT_AVAILABLE
+Sample values: USD
+Value descriptions: NOT_AVAILABLE
+
+Column: averagerate
+Data type: FLOAT
+Description: NOT_AVAILABLE
+Sample values: 1.5491; 1.4641; 8.2781
+Value descriptions: NOT_AVAILABLE
+
+Question:
+What are the average and end-of-day exchange rates from USD to CAD?
+
+Hint (may be empty):
+No hint
+
+response:
+{
+  "relevant_columns": {
+    "ADVENTUREWORKS.ADVENTUREWORKS.CURRENCYRATE": ["fromcurrencycode", "tocurrencycode", "averagerate", "endofdayrate"]
+  }
+}
+
+### INPUT:
+{DATABASE_SCHEMAS}
+
+Question:
+{QUESTION}
+
+Hint (may be empty):
+{HINT}

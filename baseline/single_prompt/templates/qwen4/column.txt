@@ -1,0 +1,2 @@
+The candidate schema may contain a subset of tables or columns. Do not infer hidden names. If a required column is missing, still return every visible column needed.
+For Table.* use ["*"] as that table's entire value only when all its visible columns are required. Never mix "*" with names, use it as a key, or use it to express uncertainty.

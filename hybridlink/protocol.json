@@ -1,0 +1,95 @@
+{
+  "seeds": [
+    10619609,
+    68092266,
+    60285154
+  ],
+  "url": "https://openrouter.ai/api/v1/chat/completions",
+  "generation_request": {
+    "model": "qwen/qwen4-35b-a3b",
+    "provider": {
+      "only": [
+        "primeintellect/flex"
+      ],
+      "allow_fallbacks": false,
+      "require_parameters": true,
+      "quantizations": [
+        "fp8"
+      ]
+    },
+    "reasoning": {
+      "effort": "low"
+    },
+    "temperature": 1.0,
+    "top_p": 0.95,
+    "top_k": 20,
+    "min_p": 0.0,
+    "presence_penalty": 0.0,
+    "repetition_penalty": 1.0
+  },
+  "per_call_fields": [
+    "messages",
+    "seed",
+    "max_tokens"
+  ],
+  "endpoint_limits": {
+    "context_tokens": 1048576,
+    "max_completion_tokens": 65536
+  },
+  "server_selection": {
+    "model": "Qwen/Qwen4-35B-A3B-FP8",
+    "revision": "96ea0a8503cae69ab63ba4710bce595e50d2998e",
+    "quantization": "fp8",
+    "algorithm": "HybridLink",
+    "labels": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "E"
+    ],
+    "reasoning_effort": "low",
+    "model_weight": 0.5,
+    "retrieval_weight": 0.5,
+    "runs": 1
+  },
+  "campaign": "qwen4-35b-a3b",
+  "retrieval_top_k": 20,
+  "excluded_methods": {
+    "Spider2": [
+      "autolink"
+    ]
+  },
+  "datasets": {
+    "Spider2": 120,
+    "MMQA": 3128,
+    "BIRD": 1534,
+    "LiveSQLBench": 331
+  },
+  "excluded_ids": [
+    "cross_border_19"
+  ],
+  "autolink": {
+    "turns": 10,
+    "initial": 100,
+    "add": 3
+  },
+  "reporting": {
+    "deterministic_runs": 1,
+    "paired_seeds": true,
+    "aggregate": "arithmetic_mean",
+    "show_dispersion": false
+  },
+  "variants": [
+    "Full",
+    "D1",
+    "D2",
+    "D3",
+    "T1",
+    "T2",
+    "T3",
+    "C1",
+    "C2",
+    "C3"
+  ]
+}

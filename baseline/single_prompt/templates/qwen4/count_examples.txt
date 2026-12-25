@@ -1,0 +1,22 @@
+### Additional examples
+Database: SHOP
+
+Table: {ORDERS}
+
+Column: OrderID
+Column: Status
+
+Question:
+How many orders are there?
+response:
+{COUNT}
+
+Question:
+How many orders have status shipped?
+response:
+{FILTER}
+
+Question:
+Return all fields of each order.
+response:
+{ALL}

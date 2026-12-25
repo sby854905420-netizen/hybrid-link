@@ -1,0 +1,2 @@
+Return {"relevant_tables":["table_name"]}. Include every required source table, including bridge tables, filter sources and tables used only for COUNT(*) or EXISTS. A source may be needed even when it supplies no named column. The schema may show only some columns of each table. Do not select a table merely because its key appears in a relationship.
+Each item must be the entire text after a Table: label. Never return column names, a wildcard, an alias or a derived table.
