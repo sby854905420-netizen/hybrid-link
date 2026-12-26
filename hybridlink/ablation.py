@@ -5,7 +5,7 @@ from collections import Counter
 import numpy as np
 
 from config import dataset_root
-from hybridlink import low, router
+from hybridlink import low
 from evaluation import archive
 from hybridlink.column_selection import complete
 from hybridlink.table_selection import complete_tables
@@ -70,7 +70,7 @@ def selections(ds, refs, answers, used):
                     fields = ('status','logits','thinking_tokens','output_tokens','finish','elapsed_seconds',
                               'llm_calls','input_tokens','total_tokens','cached_tokens')
                     events, source = [{f:answer[f] for f in fields}], 'reranked'
-                db = router.fuse(src, events[0]['logits'])
+                db = archive.fuse(src, events[0]['logits'])
             require(db == r[k if k != 'Full' else 'full'], (ds,k,q))
             rows.append(dict(id=str(q), selected_db_ids=[db], candidates=src['candidates'],
                              options=src['options'] if events else [], source=source, requests=events))

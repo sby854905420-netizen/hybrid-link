@@ -3,13 +3,18 @@ import hashlib
 import math
 from config import dataset_root
 from hybridlink.low import MODEL, REV, CAP, ROOT_SEED, SAMPLING, digest
-from hybridlink.router import LABELS, TASK, METHOD, fuse
+from hybridlink.router import LABELS, TASK, METHOD, fuse_scores
 from tool.protocol import ROOT, PROFILE
 from tool.json_utils import load_json
 from tool.provenance import sha256
 
 CARDS = 4
 OUTPUT = ROOT / 'evidence'
+
+
+def fuse(row, logits):
+    """Only the sealed paper runs used four scores, including in D1 fusion."""
+    return fuse_scores(row, logits, channel_count=4)
 
 
 def check(job):

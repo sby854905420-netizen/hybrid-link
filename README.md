@@ -1,8 +1,10 @@
 # HybridLink
 
-HybridLink selects a database, tables and columns for a natural-language question. It retrieves five database candidates, combines four retrieval signals with local FP8 model scores, then uses OpenRouter for table selection and column pruning. The output is a linked schema with per-stage usage records.
+HybridLink selects a database, tables and columns for a natural-language question. It retrieves five database candidates, combines three dense retrieval scores with local FP8 model scores, then uses OpenRouter for table selection and column pruning. The output is a linked schema with per-stage usage records.
 
 [Single-GPU deployment](docs/deployment.md) · [Data preparation](data/README.md) · [Baseline citations](baseline/README.md) · [Evaluation](docs/evaluation.md) · [中文指南](docs/zh.md)
+
+Use [AV-SQL v2](SQL%20Generation/README.md) on sealed predictions for multi-round SQL generation. The linked schema bounds every query and execution preview. See the [paired ablations](docs/evaluation.md#current-ablations) for stage definitions.
 
 ## Try it
 

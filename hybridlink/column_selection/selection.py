@@ -1,14 +1,15 @@
-"""Per-table Top-10 union, candidate-only pruning and one-hop completion."""
+"""Per-table Top-K union, candidate-only pruning and one-hop completion."""
 
 import numpy as np
 from tool import dense
 
-from ..database_selection.catalog import BM25Index, _text
+from ..sparse import BM25Index
+from ..database_selection.catalog import _text
 from ..selection_prompt import parse_selected, request_names  # parse_selected is also used in replay scripts.
 from ..table_selection.layout import examples, format_example
 from ..table_selection.retrieval import top
 
-K = 10
+K = 30  # Per table, query and retrieval channel, excluding structural keys.
 
 
 def selected_columns(columns, chosen):
@@ -17,8 +18,14 @@ def selected_columns(columns, chosen):
     return {(t, c) for t, c in columns if t + ".*" in selected or t + "." + c in selected}
 
 
+def tables_after_completion(tables, final_columns):
+    """Keep the original table order and omit tables with no columns after key completion."""
+    represented = {t for t, _ in final_columns}
+    return [t for t in tables if t in represented]
+
+
 def complete(kept, tables, primary, edges):
-    """Rule E. Only original tables can expand, and only within the selected set."""
+    """Restore keys within the supplied table scope, including pruned bridge tables."""
     scope = set(tables)
     original = {t for t, c in kept}
     if not original <= scope:
@@ -71,7 +78,7 @@ class ColumnIndex:
         removed = request_names(judge, prompt, names)
         return pool, set(pool) - selected_columns(pool, removed)
 
-    def candidates(self, tables, queries):
+    def candidates(self, tables, queries, *, limit=K):
         scope = set(tables)
         if len(scope) != len(tables):
             raise ValueError("Duplicate table")
@@ -91,11 +98,11 @@ class ColumnIndex:
             stop = start + len(self.schema.tables[table])
             pool = start + np.flatnonzero(~keep[start:stop])
             start = stop
-            if len(pool) <= K:
+            if len(pool) <= limit:
                 keep[pool] = True
                 continue
             for sparse, similarity in ranks:
-                keep[pool[top(similarity[pool], K)]] = True
-                hits = pool[top(sparse[pool], K)]
+                keep[pool[top(similarity[pool], limit)]] = True
+                hits = pool[top(sparse[pool], limit)]
                 keep[hits[sparse[hits] > 0]] = True
         return [key for key, chosen in zip(columns, keep) if chosen]

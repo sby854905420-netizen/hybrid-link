@@ -24,7 +24,7 @@ def request_body(profile, *, endpoint, method, messages, prompt_tokens, root_see
         max_tokens = MAX_GENERATION_TOKENS if max_tokens is None else max_tokens
     elif method == 'link' and max_tokens is None:
         max_tokens = 4096
-    elif method not in ('autolink','link','hybrid_link'):
+    elif method not in ('autolink','link','hybrid_link','sql_generation'):
         raise ValueError("Not a generation method")
     window = endpoint['context_length']
     if max_tokens is not None:

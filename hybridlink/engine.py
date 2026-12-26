@@ -8,10 +8,14 @@ import math
 from types import SimpleNamespace
 
 from hybridlink.index import encoder, matrices
+from hybridlink.router import SELECTOR_SOURCE, VIEWS
 from tool.protocol import PROFILE
 from hybridlink.schema import CatalogViews
 from hybridlink.table_selection import TableSelector, complete_tables
-from hybridlink.column_selection.selection import ColumnIndex, complete, selected_columns
+from hybridlink.table_selection.retrieval import TABLE_LIMIT
+from hybridlink.column_selection.selection import (
+    K as COLUMN_LIMIT, ColumnIndex, complete, selected_columns, tables_after_completion,
+)
 from hybridlink.selection_prompt import request_names, InvalidSelection
 from hybridlink.knowledge import clean_hint
 from tool.protocol import directory
@@ -103,15 +107,15 @@ class Engine:
         queries = index.queries(question,hint,self.tables.router.encode)
         names, messages = self.views.prepare(db,"table",question,index.candidates(queries),
                                                 hint=hint,knowledge=self.tables.knowledge.get(db,()))
-        # Use inferred edges for candidate expansion only. Preserve model vetoes.
+        # Use inferred edges for candidate expansion only.
         return queries,names,messages,self.views.layouts[db].edges
 
-    def prepare_column(self, db, tables, queries, hint):
+    def prepare_column(self, db, tables, queries, hint, *, limit=COLUMN_LIMIT):
         index,schema = self.tables.index(db)
         if db not in self.columns:
             self.columns[db] = ColumnIndex(self.tables.databases[db],schema,index.field_index,{})
         columns = self.columns[db]
-        pool = columns.candidates(tables,queries)
+        pool = columns.candidates(tables, queries, limit=limit)
         names,messages = self.views.prepare(db,"column",queries[0][0],tables,hint=hint,
                                       knowledge=self.tables.knowledge.get(db,()),columns=pool)
         return pool,names,messages,set() if self.views.inferred else columns.primary
@@ -140,11 +144,12 @@ class Engine:
             trace["column_candidates"] = pool
             removed = request_names(partial(chat.select,stage),msg,names)
             kept = set(pool)-selected_columns(pool,removed)
-            trace.update(removed_names=removed,kept_columns=sorted(kept))
-            final = complete(kept,tables,primary,edges)
+            final = complete(kept, tables, primary, edges)
+            remaining = tables_after_completion(tables, final)
+            trace.update(removed_names=removed, kept_columns=sorted(kept), retained_tables=remaining)
             def physical(t):
                 return normalize_snowflake_table_name(db,t) if self.name=="Spider2" else t
-            data = dict(tables=[dict(db_id=db,table=physical(t)) for t in tables],
+            data = dict(tables=[dict(db_id=db,table=physical(t)) for t in remaining],
                         columns=[dict(db_id=db,table=physical(t),column=c) for t,c in sorted(final)])
             result["schema_linking"] = dict(status="success",final=data)
         except (InvalidSelection,WindowExceeded) as exc:
@@ -172,7 +177,10 @@ def run(bundle, seeds, workers, *, output, selection, ep):
         base = dict(method=METHOD,dataset=dataset,campaign=PROFILE["campaign"],workers=workers,
                     inputs=inputs(bundle),code=code,index=meta,
                     question_sha256=_digest(bundle.questions),selector_sha256=_digest(selection),
-                    selector_source="gpu_top5_low",
+                    selector_source=SELECTOR_SOURCE, retrieval_channels=list(VIEWS),
+                    selection_prompt_version="v1",
+                    table_top_k_per_channel=TABLE_LIMIT,
+                    column_top_k_per_table_per_channel=COLUMN_LIMIT,
                     relation_source="potential" if CatalogViews.needs_inference(bundle.databases) else "declared",
                     sample_token_limit=64,generation_request=PROFILE["generation_request"],
                     output_cap=LOW_OUTPUT_CAP,structured_outputs="selected_names",reasoning_exclude=True,

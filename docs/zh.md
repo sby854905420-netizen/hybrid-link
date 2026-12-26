@@ -24,3 +24,7 @@ unset OPENROUTER_API_KEY
 用 `./run.sh --dataset all --method all --plan` 预览四个数据集的 57 个实验输出路径。正式实验需要自行准备[数据文件](../data/README.md)。仓库包含合成样例生成器，真实数据、模型缓存、原始请求和论文实验存档都不随代码发布。
 
 [方法出处](../baseline/README.md) · [环境和推理配置](deployment.md) · [评测](evaluation.md)
+
+## 当前方法
+
+选库采用列、表、库三路向量检索，前五候选的检索均分与重排概率各占 50%。BM25 只参与选表和选列。使用 V1 提示词，每路取前 9 张表，每表每路取前 30 个普通列。补桥限定在表候选内，剪枝后补键，再移除仍无列的表。请使用新标签运行。下游 [AV-SQL v2](../SQL%20Generation/README.md) 用 `--linking-tag` 读取对应的表列预测，按方言检查函数与候选范围。

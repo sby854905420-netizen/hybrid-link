@@ -5,10 +5,11 @@ from functools import cache
 import numpy as np
 from tool import dense
 
-from ..database_selection.catalog import BM25Index, _text, normalize
+from ..sparse import BM25Index
+from ..database_selection.catalog import _text, normalize
 
 HINT_LIMIT = 10
-TABLE_LIMIT = 5
+TABLE_LIMIT = 9  # Per retrieval channel and query, before union and one-hop expansion.
 
 
 def top(scores, k):
@@ -76,10 +77,10 @@ class TableIndex:
         np.maximum.at(best, self.owners, dense.dot(self.field_index, vector))
         return self.sparse(text), dense.dot(self.table_index, vector), best
 
-    def seeds(self, channels):
+    def seeds(self, channels, *, limit=TABLE_LIMIT):
         sparse, *dense = channels
-        matched = {self.names[i] for i in top(sparse, TABLE_LIMIT) if sparse[i] > 0}
-        return matched | {self.names[i] for scores in dense for i in top(scores, TABLE_LIMIT)}
+        matched = {self.names[i] for i in top(sparse, limit) if sparse[i] > 0}
+        return matched | {self.names[i] for scores in dense for i in top(scores, limit)}
 
     def queries(self, question, hint, encode):
         """Share query vectors between table and column retrieval for this question."""
@@ -97,11 +98,11 @@ class TableIndex:
             queries.append((context, vector(context)))
         return queries
 
-    def candidates(self, queries):
+    def candidates(self, queries, *, limit=TABLE_LIMIT):
         base = self.channels(*queries[0])
-        direct = self.seeds(base)
+        direct = self.seeds(base, limit=limit)
         for query in queries[1:]:
-            direct.update(self.seeds(self.channels(*query)))
+            direct.update(self.seeds(self.channels(*query), limit=limit))
         # Never expand from newly added neighbors. Only the original question orders the pool.
         pool = direct.copy()
         for left, _, right, _ in self.edges:

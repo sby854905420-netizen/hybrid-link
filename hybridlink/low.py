@@ -7,7 +7,7 @@ import time
 from tool.json_utils import atomic_write_json, load_json
 from tool.protocol import PROFILE
 from tool.models import reranker
-from hybridlink.router import label_ids, fuse
+from hybridlink.router import SELECTOR_SOURCE, VIEWS, label_ids, fuse
 
 SPEC = PROFILE['server_selection']
 MODEL, REV = SPEC['model'], SPEC['revision']
@@ -179,7 +179,7 @@ def score(job, folder):
 
 
 def decisions(candidates, job, events):
-    fingerprint = digest([job,events,SPEC])
+    fingerprint = digest([job,events,SPEC,VIEWS])
     routes = []
     for c,r,event in zip(candidates,job['rows'],events,strict=True):
         validate(event,r)
@@ -188,6 +188,6 @@ def decisions(candidates, job, events):
                        prompt_sha256=hashlib.sha256(c['prompt'].encode()).hexdigest())
         usage = dict(sample_elapsed_seconds=c['retrieval_seconds']+event['elapsed_seconds'],
                      llm_calls=1,llm_total_tokens=event['total_tokens'],requests=[receipt])
-        routes.append(dict(id=c['id'],predicted_db_id=db,status=event['status'],selector_source='gpu_top5_low',
+        routes.append(dict(id=c['id'],predicted_db_id=db,status=event['status'],selector_source=SELECTOR_SOURCE,
                            run_sha256=fingerprint,efficiency=usage))
     return routes

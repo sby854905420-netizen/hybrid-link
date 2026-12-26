@@ -39,8 +39,7 @@ def matrices(bundle, output, encode=None):
     names = [d["db_id"] for d in bundle.databases]
     index = {name:i for i,name in enumerate(names)}
     meta, views, members = {}, {}, {}
-    # Database summaries and the database-wide sparse index are used only for
-    # routing. The table selector requires the table, column and rule views.
+    # Only the router needs the additional database summary embeddings.
     for view in ("column","table","rule"):
         if view not in docs:
             continue

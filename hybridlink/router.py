@@ -1,14 +1,16 @@
 """HybridLink Top-5 retrieval, prompt and fusion."""
 import hashlib
 import math
-from contextlib import closing
 from time import perf_counter
 
 import numpy as np
 
 from tool.knowledge import clean_hint
+from tool.prompt_text import verify_prompt
 from hybridlink.database_selection.catalog import CatalogIndex, VIEWS, normalize, catalog_documents
 from tool import dense
+
+SELECTOR_SOURCE = "dense_top5_low"
 JUDGE_WEIGHT = 0.5
 
 TASK = (
@@ -20,18 +22,16 @@ TASK = (
 )
 
 
-from tool.prompt_text import verify_prompt
-
 LABELS = 'ABCDE'
 METHOD = 'hybrid_link'
 
 
-def rank(index, query, vector):
-    """Same per-database maxima and normalization as the pinned four-channel retriever."""
+def rank(index, vector):
+    """Pool each dense view by database, merging rules into the database view."""
     if len(index.names) < len(LABELS) or not np.isclose(np.linalg.norm(vector), 1, atol=1e-5):
         raise ValueError('Expected at least five databases and a normalized query')
     sims = {view: dense.dot(matrix, vector) for view, matrix in index.matrices.items()}
-    signals = [index.sparse(query)]
+    signals = []
     for view in VIEWS:
         scores = np.full(len(index.names), -1.)
         np.maximum.at(scores, index.members[view], sims[view])
@@ -39,9 +39,15 @@ def rank(index, query, vector):
             np.maximum.at(scores, index.members['rule'], sims['rule'])
         signals.append(scores)
     channels = np.stack([normalize(s) for s in signals])
+    return top_candidates(index.names, channels), sims
+
+
+def top_candidates(names, channels):
+    if channels.shape != (len(VIEWS), len(names)):
+        raise ValueError("Expected one score per database per dense view")
     scores = channels.mean(axis=0)
-    ids = sorted(range(len(scores)), key=lambda i: (-scores[i], index.names[i]))[:len(LABELS)]
-    return [dict(db=index.names[i], channels=channels[:, i].tolist()) for i in ids], sims
+    ids = sorted(range(len(scores)), key=lambda i: (-scores[i], names[i]))[:len(LABELS)]
+    return [dict(db=names[i], channels=channels[:, i].tolist()) for i in ids]
 
 
 def query_text(q):
@@ -50,7 +56,7 @@ def query_text(q):
 
 
 def prepare(index, q, vector):
-    top, sims = rank(index, query_text(q), vector)
+    top, sims = rank(index, vector)
     question = q['question']
     options = sorted((c['db'] for c in top),
                      key=lambda db: hashlib.sha256((question + '|' + db).encode()).digest())
@@ -66,16 +72,21 @@ def prepare(index, q, vector):
 
 
 def fuse(row, logits):
+    """Combine the mean of the three dense scores with the LLM choice probability."""
+    return fuse_scores(row, logits, len(VIEWS))
+
+
+def fuse_scores(row, logits, channel_count):
     options, top = row['options'], row['candidates']
     if (len(top) != 5 or len(options) != 5 or len(set(options)) != 5
             or set(options) != {c['db'] for c in top} or len(logits) != 5
             or not all(map(math.isfinite, logits))):
         raise ValueError('Expected five unique choices and five finite logits')
-    if any(len(c['channels']) != 4 or not all(0 <= v <= 1 for v in c['channels']) for c in top):
+    if any(len(c['channels']) != channel_count or not all(0 <= v <= 1 for v in c['channels']) for c in top):
         raise ValueError('Invalid HybridLink retrieval channels')
     weights = [math.exp(x - max(logits)) for x in logits]
     support = {db: w / sum(weights) for db, w in zip(options, weights, strict=True)}
-    return max(top, key=lambda c: (1 - JUDGE_WEIGHT) * sum(c['channels']) / 4
+    return max(top, key=lambda c: (1 - JUDGE_WEIGHT) * sum(c['channels']) / channel_count
                + JUDGE_WEIGHT * support[c['db']])['db']
 
 
@@ -100,7 +111,7 @@ def encode_sorted(encode, texts):
 
 
 def retrieve(bundle, output):
-    """Build catalog views on first use and rank the four retrieval channels."""
+    """Build catalog views on first use and rank the three dense views."""
     from hybridlink.index import matrices, encoder
     encode = encoder()
     prior, _ = matrices(bundle, output, encode)
@@ -108,13 +119,13 @@ def retrieve(bundle, output):
     if any(prior.docs[k] != docs[k] for k in prior.matrices):
         raise ValueError("Catalog views disagree")
     views = dict(prior.matrices, database=encode_sorted(encode, [text for _,text in docs['database']]))
-    with closing(CatalogIndex(docs, views, rule_lines=lines or None)) as index:
+    index = CatalogIndex(docs, views, rule_lines=lines or None)
+    start = perf_counter()
+    vectors = encode_sorted(encode, [query_text(q) for q in bundle.questions])
+    avg = (perf_counter()-start)/len(vectors)
+    rows = []
+    for q,v in zip(bundle.questions, vectors, strict=True):
         start = perf_counter()
-        vectors = encode_sorted(encode, [query_text(q) for q in bundle.questions])
-        avg = (perf_counter()-start)/len(vectors)
-        rows = []
-        for q,v in zip(bundle.questions, vectors, strict=True):
-            start = perf_counter()
-            row = prepare(index,q,v)
-            rows.append(dict(row,retrieval_seconds=avg+perf_counter()-start))
+        row = prepare(index,q,v)
+        rows.append(dict(row,retrieval_seconds=avg+perf_counter()-start))
     return rows

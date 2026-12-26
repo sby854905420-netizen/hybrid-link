@@ -1,1 +1,1 @@
-"""Database documents, four-channel retrieval and five-candidate routing."""
+"""Column, table and database embeddings for five-candidate routing."""

@@ -1,4 +1,5 @@
 import unittest
+import numpy as np
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -43,8 +44,42 @@ class TopFive(unittest.TestCase):
 
     def test_fusion_uses_fifth_option_and_preserves_ranking_order_on_ties(self):
         choices = list("edcba")
-        row = dict(options=choices, candidates=[dict(db=k,channels=[.5]*4) for k in "cdbea"])
+        row = dict(options=choices, candidates=[dict(db=k,channels=[.5]*3) for k in "cdbea"])
         self.assertEqual(router.fuse(row,[0,0,0,0,8]),"a")
         self.assertEqual(router.fuse(row,[0,0,0,0,0]),"c")
         with self.assertRaises(ValueError):
             router.fuse(row,[0]*3)
+
+    def test_dense_rank_includes_knowledge_without_a_fourth_channel(self):
+        names = "fedcba"
+        dbs = [dict(self.db, db_id=name) for name in names]
+        knowledge = {"f": [dict(knowledge="Revenue", description="Sales", definition="sum")]}
+        docs, lines = router.catalog_documents(dbs, knowledge)
+        self.assertEqual(set(docs), {"column", "table", "database", "rule"})
+        vectors = {view: np.tile([0., 1.], (len(entries), 1)) for view, entries in docs.items()}
+        vectors["rule"][0] = [1., 0.]
+        vectors["column"][3] = [1., 0.]
+        vectors["table"][4] = [1., 0.]
+        with patch("sqlite3.connect", side_effect=AssertionError("Unexpected sparse index")):
+            index = router.CatalogIndex(docs, vectors, rule_lines=lines)
+            q = dict(id="q", question="Revenue", external_knowledge="Sales in Q1")
+            row = router.prepare(index, q, np.array([1., 0.]))
+        self.assertEqual([c["db"] for c in row["candidates"]], list("defab"))
+        self.assertEqual([c["channels"] for c in row["candidates"][:3]],
+                         [[0, 1, 0], [1, 0, 0], [0, 0, 1]])
+        self.assertIn("Revenue | Sales | sum", row["prompt"])
+        self.assertIn("Evidence: Sales in Q1", row["prompt"])
+
+    def test_fusion_uses_three_channel_mean_and_rejects_archived_rows(self):
+        row = dict(options=list("abcde"),
+                   candidates=[dict(db=k, channels=[1., 0., 0.] if k == "a" else [0.]*3)
+                               for k in "abcde"])
+        # LLM probabilities are 0.15 and 0.45. A retrieval margin of 1/3 beats 0.30.
+        logits = np.log([.15, .45, .15, .15, .10])
+        self.assertEqual(router.fuse(row, logits), "a")
+        for c in row["candidates"]:
+            c["channels"].insert(0, 0.)
+        with self.assertRaises(ValueError):
+            router.fuse(row, logits)
+        from evaluation import archive
+        self.assertEqual(archive.fuse(row, logits), "b")
